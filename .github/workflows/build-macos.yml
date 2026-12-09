@@ -1,0 +1,39 @@
+
+name: Build macOS VST3 and AU
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: >
+          cmake -B build -S .
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build VST3 and AU
+        run: cmake --build build --config Release --parallel 4
+
+      - name: Package plugins
+        run: |
+          mkdir -p package
+          cp -R "build/KlangForgeMultiFX_artefacts/Release/VST3/KlangForge MultiFX.vst3" package/
+          cp -R "build/KlangForgeMultiFX_artefacts/Release/AU/KlangForge MultiFX.component" package/
+          cd package
+          zip -r ../KlangForgeMultiFX-macOS-VST3-AU.zip .
+
+      - name: Upload plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KlangForgeMultiFX-macOS-VST3-AU
+          path: KlangForgeMultiFX-macOS-VST3-AU.zip
+          if-no-files-found: error
