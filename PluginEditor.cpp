@@ -89,6 +89,9 @@ KlangForgeMultiFXAudioProcessorEditor::KlangForgeMultiFXAudioProcessorEditor (Kl
     filterResAtt = std::make_unique<SliderAttachment> (audioProcessor.apvts, "filterResonance", filterResonanceSlider);
 
     // Delay
+    addAndMakeVisible (syncBox);
+    syncBox.addItemList (audioProcessor.apvts.getParameter ("delaySync")->getAllValueStrings(), 1);
+    syncAtt = std::make_unique<ComboAttachment> (audioProcessor.apvts, "delaySync", syncBox);
     addAndMakeVisible (delayEnabledBtn);
     delayEnAtt = std::make_unique<ButtonAttachment> (audioProcessor.apvts, "delayEnabled", delayEnabledBtn);
     setupKnob (delayTimeSlider, delayTimeLabel, "Time ms");
@@ -196,7 +199,8 @@ void KlangForgeMultiFXAudioProcessorEditor::resized()
 
     // Panel 3: Delay
     const int x3 = 20 + 2 * (panelW + gap);
-    delayEnabledBtn.setBounds (x3 + 12, panelY + 10, 100, 24);
+    delayEnabledBtn.setBounds (x3 + 12, panelY + 10, 80, 24);
+    syncBox.setBounds (x3 + 96, panelY + 10, 78, 24);
     placeKnob (delayTimeSlider, delayTimeLabel, x3 + 10, panelY + 42, 80, 90);
     placeKnob (delayFbSlider, delayFbLabel, x3 + 96, panelY + 42, 80, 90);
     placeKnob (delayDampSlider, delayDampLabel, x3 + 10, panelY + 144, 80, 90);

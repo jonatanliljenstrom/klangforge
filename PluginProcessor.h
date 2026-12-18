@@ -38,6 +38,8 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
 private:
+    bool firstBlock = true;
+    void processChunk (juce::AudioBuffer<float>&, float delaySamples);
     float applySaturation (float sample, int mode, float driveNorm) const noexcept;
 
     // DSP-komponenter

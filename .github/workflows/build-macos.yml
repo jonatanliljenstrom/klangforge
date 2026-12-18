@@ -8,11 +8,14 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Test timing and block boundaries
+        run: clang++ -std=c++20 TimingTests.cpp -o timing-tests && ./timing-tests
 
       - name: Configure CMake
         run: >

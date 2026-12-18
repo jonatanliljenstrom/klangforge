@@ -2,6 +2,10 @@
 
 Skapad med KlangForge. Innehåller komplett C++20 / JUCE 8-källkod som bygger en Universal Binary (`arm64` för Apple Silicon + `x86_64` för Intel) för både **VST3** och **Audio Unit (AU)**.
 
+### Delay i Ableton
+
+Välj **Free** för millisekunder eller **1/16**, **1/8**, **1/8.** (punkterad åttondel) eller **1/4** för att följa projektets tempo. Tiden gäller vänster kanal och mono. Höger kanal använder som tidigare 75 % av tiden. Maximal tid är två sekunder. Om värdprogrammet saknar tempo används Time ms.
+
 ---
 
 ## Alternativ A: Bygg i molnet gratis med GitHub Actions (inget Xcode krävs lokalt)
