@@ -29,14 +29,14 @@ juce_add_plugin(KlangForgeMultiFX
     COPY_PLUGIN_AFTER_BUILD TRUE
     PLUGIN_MANUFACTURER_CODE KlFg
     PLUGIN_CODE KfMx
-    FORMATS AU VST3 Standalone
+    FORMATS AU VST3
     PRODUCT_NAME "KlangForge MultiFX"
 )
 
 target_sources(KlangForgeMultiFX
     PRIVATE
-        Source/PluginProcessor.cpp
-        Source/PluginEditor.cpp
+        PluginProcessor.cpp
+        PluginEditor.cpp
 )
 
 target_compile_definitions(KlangForgeMultiFX
@@ -52,6 +52,5 @@ target_link_libraries(KlangForgeMultiFX
         juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
 )
