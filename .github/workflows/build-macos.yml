@@ -4,15 +4,18 @@ name: Build macOS VST3 and AU
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, fix/ableton-macos]
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
 
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Test timing and block boundaries
+        run: clang++ -std=c++20 TimingTests.cpp -o timing-tests && ./timing-tests
 
       - name: Configure CMake
         run: >
@@ -22,6 +25,16 @@ jobs:
 
       - name: Build VST3 and AU
         run: cmake --build build --config Release --parallel 4
+
+      - name: Verify universal binaries and validate Audio Unit
+        run: |
+          for kind in VST3 AU; do
+            for arch in arm64 x86_64; do
+              lipo build/KlangForgeMultiFX_artefacts/Release/"$kind"/*/Contents/MacOS/"KlangForge MultiFX" -verify_arch "$arch"
+            done
+          done
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx KfMx KlFg
 
       - name: Package plugins
         run: |

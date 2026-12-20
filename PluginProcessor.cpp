@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
+#include "Timing.h"
 #include <algorithm>
 
 KlangForgeMultiFXAudioProcessor::KlangForgeMultiFXAudioProcessor()
@@ -83,12 +84,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout KlangForgeMultiFXAudioProces
         juce::ParameterID { "globalMix", 1 }, "Dry/Wet Mix",
         juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f));
 
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "delaySync", 1 }, "Delay Sync",
+        juce::StringArray { "Free", "1/16", "1/8", "1/8.", "1/4" }, 0));
+
     return { params.begin(), params.end() };
 }
 
 void KlangForgeMultiFXAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    samplesPerBlock = std::max (1, samplesPerBlock);
     currentSampleRate = sampleRate;
+    firstBlock = true;
 
     const auto numChannels = static_cast<juce::uint32> (juce::jmax (1, getTotalNumOutputChannels()));
     const juce::dsp::ProcessSpec stereoSpec {
@@ -189,7 +196,27 @@ void KlangForgeMultiFXAudioProcessor::processBlock (juce::AudioBuffer<float>& bu
     if (bypass)
         return;
 
-    // Läs parametrar atomiskt
+    const auto sync = static_cast<int> (apvts.getRawParameterValue ("delaySync")->load());
+    double bpm = 0;
+    if (sync != 0)
+        if (auto* playHead = getPlayHead())
+            if (auto position = playHead->getPosition())
+                if (auto tempo = position->getBpm())
+                    bpm = *tempo;
+
+    const auto ms = klang::delayMs (sync, bpm, apvts.getRawParameterValue ("delayTimeMs")->load());
+    klang::forBlocks (numSamples, dryBuffer.getNumSamples(), [&] (int start, int count)
+    {
+        juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), totalNumOutputChannels, start, count);
+        processChunk (part, static_cast<float> (ms * 0.001 * currentSampleRate));
+    });
+}
+
+void KlangForgeMultiFXAudioProcessor::processChunk (juce::AudioBuffer<float>& buffer, float delaySamples)
+{
+    const int numSamples = buffer.getNumSamples();
+    const int totalNumOutputChannels = buffer.getNumChannels();
+    const float maxHz = static_cast<float> (0.49 * currentSampleRate);
     const float inGainDb  = apvts.getRawParameterValue ("inputGainDb")->load();
     const float outGainDb = apvts.getRawParameterValue ("outputGainDb")->load();
     const float globalMix = apvts.getRawParameterValue ("globalMix")->load() * 0.01f;
@@ -205,7 +232,7 @@ void KlangForgeMultiFXAudioProcessor::processBlock (juce::AudioBuffer<float>& bu
     const float resonance = apvts.getRawParameterValue ("filterResonance")->load();
 
     const bool delayOn    = apvts.getRawParameterValue ("delayEnabled")->load() > 0.5f;
-    const float delayMs   = apvts.getRawParameterValue ("delayTimeMs")->load();
+
     const float delayFb   = juce::jlimit (0.0f, 0.88f, apvts.getRawParameterValue ("delayFeedback")->load() * 0.01f);
     const float delayDamp = apvts.getRawParameterValue ("delayDamping")->load();
     const float delayMix  = delayOn ? (apvts.getRawParameterValue ("delayMix")->load() * 0.01f) : 0.0f;
@@ -218,7 +245,15 @@ void KlangForgeMultiFXAudioProcessor::processBlock (juce::AudioBuffer<float>& bu
     smoothedInputGain.setTargetValue (juce::Decibels::decibelsToGain (inGainDb));
     smoothedOutputGain.setTargetValue (juce::Decibels::decibelsToGain (outGainDb));
     smoothedGlobalMix.setTargetValue (globalMix);
-    smoothedDelaySamples.setTargetValue (static_cast<float> ((delayMs * 0.001) * currentSampleRate));
+    smoothedDelaySamples.setTargetValue (delaySamples);
+    if (firstBlock)
+    {
+        smoothedInputGain.setCurrentAndTargetValue (smoothedInputGain.getTargetValue());
+        smoothedOutputGain.setCurrentAndTargetValue (smoothedOutputGain.getTargetValue());
+        smoothedGlobalMix.setCurrentAndTargetValue (globalMix);
+        smoothedDelaySamples.setCurrentAndTargetValue (delaySamples);
+        firstBlock = false;
+    }
 
     // Applicera Input Gain & spara Dry-kopia
     for (int sample = 0; sample < numSamples; ++sample)
@@ -235,7 +270,7 @@ void KlangForgeMultiFXAudioProcessor::processBlock (juce::AudioBuffer<float>& bu
     // Stage 1: Drive / Saturation + Tone Filter
     if (driveOn)
     {
-        driveToneFilter.setCutoffFrequency (driveTone);
+        driveToneFilter.setCutoffFrequency (std::min (driveTone, maxHz));
         for (int ch = 0; ch < totalNumOutputChannels; ++ch)
         {
             auto* data = buffer.getWritePointer (ch);
@@ -257,7 +292,7 @@ void KlangForgeMultiFXAudioProcessor::processBlock (juce::AudioBuffer<float>& bu
         else
             mainFilter.setType (juce::dsp::StateVariableTPTFilterType::bandpass);
 
-        mainFilter.setCutoffFrequency (cutoff);
+        mainFilter.setCutoffFrequency (std::min (cutoff, maxHz));
         mainFilter.setResonance (resonance);
 
         juce::dsp::AudioBlock<float> block (buffer);
@@ -266,8 +301,8 @@ void KlangForgeMultiFXAudioProcessor::processBlock (juce::AudioBuffer<float>& bu
     }
 
     // Stage 3: Stereo Ping-Pong Delay
-    delayDampL.setCutoffFrequency (delayDamp);
-    delayDampR.setCutoffFrequency (delayDamp);
+    delayDampL.setCutoffFrequency (std::min (delayDamp, maxHz));
+    delayDampR.setCutoffFrequency (std::min (delayDamp, maxHz));
 
     if (totalNumOutputChannels >= 2)
     {

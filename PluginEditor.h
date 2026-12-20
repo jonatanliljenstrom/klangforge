@@ -43,6 +43,7 @@ private:
     juce::Label  filterCutoffLabel, filterResonanceLabel;
 
     juce::ToggleButton delayEnabledBtn { "Delay" };
+    juce::ComboBox syncBox;
     juce::Slider delayTimeSlider, delayFbSlider, delayDampSlider, delayMixSlider;
     juce::Label  delayTimeLabel, delayFbLabel, delayDampLabel, delayMixLabel;
 
@@ -56,7 +57,7 @@ private:
     using ComboAttachment  = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
 
     std::unique_ptr<ButtonAttachment> bypassAtt, driveEnAtt, filterEnAtt, delayEnAtt, reverbEnAtt;
-    std::unique_ptr<ComboAttachment>  driveModeAtt, filterTypeAtt;
+    std::unique_ptr<ComboAttachment>  driveModeAtt, filterTypeAtt, syncAtt;
     std::unique_ptr<SliderAttachment> inAtt, outAtt, mixAtt;
     std::unique_ptr<SliderAttachment> driveAmtAtt, driveToneAtt;
     std::unique_ptr<SliderAttachment> filterCutAtt, filterResAtt;
